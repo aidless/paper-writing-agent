@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   verify:
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -84,6 +85,7 @@ jobs:
         run: python scripts/run_ci.py --only C10
 
   secret-scan:
+    timeout-minutes: 30
     # Full history: a key leaked in an old commit is still a live key. The CLI is
     # used rather than gitleaks-action, which needs GITHUB_TOKEN to scan pull
     # requests and so turns every Dependabot PR red for an unrelated reason --

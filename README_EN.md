@@ -23,7 +23,7 @@ Gaps that keep this short of an A:
 
 The `regression_cases` shield is a static count locked by the drift tests. It is not a live pass signal. There is no PyPI package. The CI badge points at GitHub Actions, which is the live signal. This audit ran the offline regression on Python 3.12.3 and did not re-run 3.11 or 3.13. The workflow matrix declares all three.
 
-<!-- inventory: scripts=51 regression_cases=27 fixture_cases=27 families=5 reference_docs=27 script_lines=10103 drift_tests=14 pytest_collected=0 -->
+<!-- inventory: scripts=51 regression_cases=27 fixture_cases=27 families=5 reference_docs=27 script_lines=10094 drift_tests=14 pytest_collected=0 -->
 
 ## Two check paths
 

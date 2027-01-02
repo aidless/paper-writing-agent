@@ -23,7 +23,7 @@
 
 `regression_cases` 徽章是静态计数，由 drift 测试锁住，不表示 CI 此刻是绿的。没有 PyPI 包。上面的 CI 徽章指向 GitHub Actions，那才是实时结果。本审计在 Python 3.12.3 上跑过离线回归，没有在这里重跑 3.11 和 3.13。CI 矩阵声明了这三个版本。
 
-<!-- inventory: scripts=51 regression_cases=27 fixture_cases=27 families=5 reference_docs=27 script_lines=10103 drift_tests=14 pytest_collected=0 -->
+<!-- inventory: scripts=51 regression_cases=27 fixture_cases=27 families=5 reference_docs=27 script_lines=10094 drift_tests=14 pytest_collected=0 -->
 
 ## 两条检查路径
 
@@ -76,6 +76,66 @@ Phase 4.5 Adversarial review    对抗审稿协议（模型角色，不是本仓
 Phase 5   Submission compliance 匿名化与打包检查；上传仍然是人工操作
 ```
 
+## 与完整科研循环的关系（边界声明）
+
+本包是研究循环 `research-cycle.md`（D0–D5）中的 **D4 写作核心 + D4.5 对抗审稿 + D5 投稿合规**：
+
+| 阶段 | 归属 |
+|---|---|
+| D0 文献综述 / D0.5 假设生成 | 部分内置（`literature_discovery.py`）；novelty 排序依赖外部 `scholar-evaluation` skill |
+| D1 实验设计 / D2 实验执行 / D3 分析 | 外部 sibling skills（ablation-design / statistical-analysis / reproducibility），本包只消费其产物（protocol.md、结果 JSON） |
+| **D4 写作 / D4.5 对抗审稿 / D5 投稿** | **本包全覆盖** |
+
 ## License
 
 Apache-2.0（`templates/tmlr/` 沿用 JmlrOrg 官方模板的 Apache-2.0 许可）
+
+## Limits
+
+- `make regression` 依赖 `python` 命令名（Makefile 硬编码）；在只有 `python3` 的系统上
+  直接跑 `python3 scripts/scanner_regression.py`（等价）。
+- `compile-gate` 两项夹具需要本机 TeX（pdflatex）；无 TeX 时按 `SKIP (环境降级)` 计入
+  PASS 并如实标注，云端 CI（py3.11–3.13）已装 TeX 全量跑。
+- 引用验证门在 `CITATION_VERIFIER_PATH` 未指向有效脚本时降级为 `Manual_needed` 并如实
+  标注——降级可见，不静默通过。
+- 本包只覆盖写作/审稿/投稿（D4–D5）；实验设计与统计分析是外部 sibling skills 的职责。
+
+## 结构导览
+
+| 路径 | 内容 |
+|------|------|
+| `SKILL.md` | Agent 编排入口（Phase 0–5 各触发哪些门） |
+| `scripts/` | 49 个确定性校验门（约 10K 行，`SCRIPTS.md` 有全索引） |
+| `assets/scanner_fixtures/` | 27 个夹具目录，每门配 dirty 反证 |
+| `references/` | 27 篇方法论文档（含 `failure-modes.md` 教训库） |
+| `templates/tmlr/` | TMLR 官方 LaTeX 模板 |
+| `scripts/scanner_regression.py` | 回归锁：`27/27 PASS`（2.2s） |
+
+## 验收题库与复算
+
+`eval/cases.jsonl` 是 20 条可执行验收题，覆盖 12 个模块/口径（`stats/mcnemar`、
+`stats/rank`、`stats/strata`、`power/design`、`ledger/path`、`scanner/pvalue`、
+`numbers/scan`、`compile-gate/static`、`fixtures/inventory`、`manifest/integrity`、
+`docs/evidence-states`、`docs/phase-map`）。其中 18 条是 `expr`/`raises`，**真调本仓
+`scripts/` 的 API 或真解析仓内数据文件**（夹具 JSON、`scanner_regression.py` 的
+FAMILIES 字面量、27 个夹具目录）；期望值不是抄文档，而是调用模块现算：
+
+```bash
+python3 eval/run_cases.py            # 20/20 cases passed
+python3 eval/run_cases.py --save     # 顺带把结果写进 eval/run-report.json
+python3 eval/run_cases.py --selftest # 篡改一条期望值，必须变红（19/20）
+```
+
+三种 `mode`：`expr`（`verify` 是 Python 代码，执行后读 `result` 与 `expected` 比，
+数值容差 1e-9）、`raises`（断言抛出的异常类名，如 BOM manifest → `JSONDecodeError`、
+把单张 2×2 表传给 `breslow_day` → `TypeError`）、`doc`（`路径::正则`，断言文档里
+写明了某条口径，如证据状态机的「工程失效结果 ≠ 科学负结果」）。
+
+**数字如何复算**：`eval/run-report.json` 里每条 case 都带 `id` / `axis` / `detail`，
+把 `detail` 与 `cases.jsonl` 的 `verify` 代码一起看，就能从源码复现该数字；
+`--save` 重跑一次即可重建整份报告，不需要手工抄数。
+
+**失败归因**：`run_cases.py` 不只报通过率，失败时按 `axis` 汇总（例如
+`stats/mcnemar: 1 条 —— MC-01`），直接指出是哪个模块的哪个口径坏了。
+
+[Earlier technical notes and dated results](https://github.com/aidless/paper-writing-agent/blob/5eb55716419e9ca9d5a7d903fc62be6f3abf85b7/README.md)

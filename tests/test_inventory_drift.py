@@ -233,7 +233,10 @@ class InventoryDriftTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("不是 PASS", r.stderr)
         self.assertIn("不是 Manual_needed", r.stderr)
-        self.assertNotIn(str(Path.home()), r.stderr)
+        # A GitHub runner checks out the repository under its home directory.
+        supplied = str(paper / "missing_verify_citations.py")
+        self.assertIn(supplied, r.stderr)
+        self.assertNotIn(str(Path.home()), r.stderr.replace(supplied, "<explicit-path>"))
 
     def test_manual_needed_is_not_labeled_pass(self):
         server = ThreadingHTTPServer(("127.0.0.1", 0), _OkHandler)
@@ -295,10 +298,12 @@ class InventoryDriftTest(unittest.TestCase):
             "os.environ.pop('CITATION_VERIFIER_PATH', None)\n"
             "os.environ.pop('PWA_RESEARCH_KIT', None)\n"
             "import gate_citations\n"
-            "p = gate_citations.resolve_default_verifier()\n"
-            "home = str(Path.home())\n"
-            "if str(p).startswith(home):\n"
-            "    raise SystemExit('resolver used home: ' + str(p))\n"
+            "from unittest.mock import patch\n"
+            "with patch.object(Path, 'home', side_effect=AssertionError('home lookup')):\n"
+            "    p = gate_citations.resolve_default_verifier()\n"
+            "expected = Path.cwd().resolve() / 'tools/citation-verifier/verify_citations.py'\n"
+            "if p != expected:\n"
+            "    raise SystemExit('unexpected verifier: ' + str(p))\n"
             "print(p)\n"
         )
         r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
